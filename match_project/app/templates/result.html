@@ -1,0 +1,475 @@
+{% extends "base.html" %}
+
+{% block title %}{{ data.nickname }} - 검색 결과{% endblock %}
+
+{% block content %}
+<!-- 뒤로가기 버튼 -->
+<div class="mb-3">
+    <a href="{{ url_for('main.index') }}" class="btn btn-outline-secondary">
+        <i class="fas fa-arrow-left me-2"></i>다시 검색
+    </a>
+</div>
+
+<div class="row">
+    <!-- 왼쪽 사이드바 -->
+    <div class="col-lg-3">
+        <!-- 사용자 기본 정보 (정사각형) -->
+        <div class="card mb-3 user-info-card">
+            <div class="card-header bg-primary text-white text-center">
+                <h6 class="mb-0">
+                    <i class="fas fa-user-circle me-2"></i>
+                    기본 정보
+                </h6>
+            </div>
+            <div class="card-body text-center">
+                {% if data.user_info %}
+                    <div class="user-avatar mb-3">
+                        <i class="fas fa-user fa-3x text-primary"></i>
+                    </div>
+                    <h5 class="card-title text-primary mb-2">{{ data.user_info.get('nickname', 'N/A') }}</h5>
+                    <div class="level-badge mb-2">
+                        <span class="badge bg-info fs-6">
+                            <i class="fas fa-star me-1"></i>
+                            Lv.{{ data.user_info.get('level', 'N/A') }}
+                        </span>
+                    </div>
+                    <div class="user-details">
+                        <small class="text-muted d-block">OUID: {{ data.ouid }}</small>
+                        <small class="text-muted d-block">{{ data.user_info.get('clubname', 'N/A') }}</small>
+                    </div>
+                {% else %}
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        사용자 정보 없음
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- 역대 최고 등급 (컴팩트) -->
+        <div class="card">
+            <div class="card-header bg-warning text-dark text-center">
+                <h6 class="mb-0">
+                    <i class="fas fa-trophy me-2"></i>
+                    역대 최고 등급
+                </h6>
+            </div>
+            <div class="card-body p-2">
+                {% if data.max_division %}
+                    <div class="division-list">
+                        {% for division in data.max_division %}
+                            <div class="division-item mb-2">
+                                <div class="division-name text-warning fw-bold">
+                                    <i class="fas fa-medal me-1"></i>
+                                    {{ division.get('divisionName', 'N/A') }}
+                                    {% if division.get('desc', '') %}
+                                        <span class="text-secondary">({{ division.get('desc') }})</span>
+                                    {% endif %}
+                                </div>
+                                <small class="text-muted">{{ division.get('achievementDate', 'N/A') }}</small>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="text-center text-muted">
+                        <small>최고 등급 정보 없음</small>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- 메인 콘텐츠 영역 -->
+    <div class="col-lg-9">
+        <!-- 매치 종류 선택 -->
+        <div class="card mb-4">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-gamepad me-2"></i>
+                    매치 종류 선택
+                </h5>
+            </div>
+            <div class="card-body">
+                <p class="text-muted mb-3">조회하고 싶은 매치 종류를 선택하세요:</p>
+                <div class="row" id="matchTypeButtons">
+                    {% for match_type in data.match_types %}
+                        <div class="col-md-4 col-lg-3 mb-2">
+                            <button class="btn btn-outline-success w-100 match-type-btn" 
+                                    data-matchtype="{{ match_type.matchtype }}"
+                                    data-desc="{{ match_type.desc }}">
+                                <i class="fas fa-play me-2"></i>
+                                {{ match_type.desc }}
+                            </button>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        
+        <!-- 매치 통계 영역 -->
+        <div class="card mb-4" id="matchStatsArea" style="display: none;">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-chart-bar me-2"></i>
+                    <span id="selectedMatchTypeStats">매치 통계</span>
+                </h5>
+            </div>
+            <div class="card-body">
+                <div id="statsLoading" class="text-center" style="display: none;">
+                    <div class="spinner-border text-info" role="status">
+                        <span class="visually-hidden">로딩 중...</span>
+                    </div>
+                    <p class="mt-2 text-muted">통계 데이터를 불러오는 중...</p>
+                </div>
+                <div id="statsContent" style="display: none;">
+                    <!-- 통계 데이터가 여기에 동적으로 로드됩니다 -->
+                </div>
+            </div>
+        </div>
+        
+        <!-- 매치 데이터 표시 영역 -->
+        <div class="card" id="matchDataArea" style="display: none;">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-list me-2"></i>
+                    <span id="selectedMatchType">매치 기록</span>
+                </h5>
+            </div>
+            <div class="card-body">
+                <div id="matchLoading" class="text-center" style="display: none;">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">로딩 중...</span>
+                    </div>
+                    <p class="mt-2 text-muted">매치 데이터를 불러오는 중...</p>
+                </div>
+                <div id="matchContent" style="display: none;">
+                    <!-- 매치 데이터가 여기에 동적으로 로드됩니다 -->
+                </div>
+                <div id="matchError" class="alert alert-danger" style="display: none;">
+                    <!-- 에러 메시지가 여기에 표시됩니다 -->
+                </div>
+            </div>
+        </div>
+        
+        <!-- API 응답 원본 데이터 (개발용) -->
+        <div class="card mt-4">
+            <div class="card-header bg-secondary text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-code me-2"></i>
+                    API 응답 데이터 (개발용)
+                </h5>
+            </div>
+            <div class="card-body">
+                <ul class="nav nav-tabs" id="apiDataTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="basic-tab" data-bs-toggle="tab" data-bs-target="#basic" type="button" role="tab">
+                            기본 정보
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="division-tab" data-bs-toggle="tab" data-bs-target="#division" type="button" role="tab">
+                            최고 등급
+                        </button>
+                    </li>
+                </ul>
+                <div class="tab-content mt-3" id="apiDataTabContent">
+                    <div class="tab-pane fade show active" id="basic" role="tabpanel">
+                        <pre class="bg-light p-3 rounded"><code>{{ data.user_info | tojson(indent=2) }}</code></pre>
+                    </div>
+                    <div class="tab-pane fade" id="division" role="tabpanel">
+                        <pre class="bg-light p-3 rounded"><code>{{ data.max_division | tojson(indent=2) }}</code></pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// 매치 종류 버튼 클릭 이벤트
+document.addEventListener('DOMContentLoaded', function() {
+    const matchTypeButtons = document.querySelectorAll('.match-type-btn');
+    const matchStatsArea = document.getElementById('matchStatsArea');
+    const matchDataArea = document.getElementById('matchDataArea');
+    const selectedMatchTypeStats = document.getElementById('selectedMatchTypeStats');
+    const selectedMatchType = document.getElementById('selectedMatchType');
+    const statsLoading = document.getElementById('statsLoading');
+    const statsContent = document.getElementById('statsContent');
+    const matchLoading = document.getElementById('matchLoading');
+    const matchContent = document.getElementById('matchContent');
+    const matchError = document.getElementById('matchError');
+    
+    matchTypeButtons.forEach(button => {
+        button.addEventListener('click', function() {
+            const matchtype = this.dataset.matchtype;
+            const desc = this.dataset.desc;
+            
+            // 선택된 버튼 스타일 변경
+            matchTypeButtons.forEach(btn => btn.classList.remove('btn-success'));
+            matchTypeButtons.forEach(btn => btn.classList.add('btn-outline-success'));
+            this.classList.remove('btn-outline-success');
+            this.classList.add('btn-success');
+            
+            // 통계 및 매치 데이터 영역 표시
+            matchStatsArea.style.display = 'block';
+            matchDataArea.style.display = 'block';
+            selectedMatchTypeStats.textContent = `${desc} 매치 통계`;
+            selectedMatchType.textContent = `${desc} 매치 기록`;
+            
+            // 통계 및 매치 데이터 로드
+            loadMatchStats(matchtype);
+            loadMatchData(matchtype);
+        });
+    });
+    
+    function loadMatchStats(matchtype) {
+        const ouid = '{{ data.ouid }}';
+        
+        // 로딩 상태 표시
+        statsLoading.style.display = 'block';
+        statsContent.style.display = 'none';
+        
+        // 통계 API 호출
+        fetch(`/api/matches/${ouid}/${matchtype}/statistics`)
+            .then(response => response.json())
+            .then(data => {
+                statsLoading.style.display = 'none';
+                
+                console.log('통계 API 응답 데이터:', data); // 디버깅용 로그
+                
+                if (data.error) {
+                    statsContent.innerHTML = `
+                        <div class="alert alert-warning">
+                            <i class="fas fa-exclamation-triangle me-2"></i>
+                            통계 데이터를 불러올 수 없습니다.
+                        </div>
+                    `;
+                } else {
+                    // API 응답에서 statistics 객체 추출
+                    const statistics = data.statistics || data;
+                    console.log('전달할 statistics:', statistics); // 디버깅용 로그
+                    displayMatchStats(statistics);
+                }
+                statsContent.style.display = 'block';
+            })
+            .catch(error => {
+                statsLoading.style.display = 'none';
+                statsContent.innerHTML = `
+                    <div class="alert alert-danger">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        통계 데이터를 불러오는 중 오류가 발생했습니다.
+                    </div>
+                `;
+                statsContent.style.display = 'block';
+                console.error('Error:', error);
+            });
+    }
+    
+    function displayMatchStats(stats) {
+        const statsContent = document.getElementById('statsContent');
+        
+        console.log('displayMatchStats 호출됨, 통계:', stats); // 디버깅용 로그
+        
+        if (!stats) {
+            console.log('통계 데이터가 없음'); // 디버깅용 로그
+            statsContent.innerHTML = `
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle me-2"></i>
+                    통계 데이터가 없습니다.
+                </div>
+            `;
+            return;
+        }
+        
+        const totalMatches = stats.totalMatches || 0;
+        const winRate = stats.winRate || 0;
+        const totalGoals = stats.totalGoals || 0;
+        const avgRating = stats.averageRating || 0;
+        
+        let html = '<div class="row">';
+        html += `
+            <div class="col-md-3 col-6 mb-3">
+                <div class="text-center">
+                    <div class="h4 text-primary mb-1">${totalMatches}</div>
+                    <small class="text-muted">총 매치 수</small>
+                </div>
+            </div>
+            <div class="col-md-3 col-6 mb-3">
+                <div class="text-center">
+                    <div class="h4 text-success mb-1">${winRate}%</div>
+                    <small class="text-muted">승률</small>
+                </div>
+            </div>
+            <div class="col-md-3 col-6 mb-3">
+                <div class="text-center">
+                    <div class="h4 text-warning mb-1">${totalGoals}</div>
+                    <small class="text-muted">총 득점</small>
+                </div>
+            </div>
+            <div class="col-md-3 col-6 mb-3">
+                <div class="text-center">
+                    <div class="h4 text-info mb-1">${avgRating}</div>
+                    <small class="text-muted">평균 평점</small>
+                </div>
+            </div>
+        `;
+        html += '</div>';
+        
+        statsContent.innerHTML = html;
+    }
+    
+    // 전역 변수로 매치 데이터와 현재 표시 개수 관리
+    let allMatchData = [];
+    let currentDisplayCount = 10;
+    let currentMatchType = '';
+    let isLoadingMore = false; // 더보기 로딩 상태 관리
+    
+    function loadMatchData(matchtype) {
+        const ouid = '{{ data.ouid }}';
+        currentMatchType = matchtype;
+        currentDisplayCount = 10; // 초기화
+        isLoadingMore = false; // 더보기 로딩 상태 초기화
+        
+        // 로딩 상태 표시
+        matchLoading.style.display = 'block';
+        matchContent.style.display = 'none';
+        matchError.style.display = 'none';
+        
+        // 매치 요약 API 호출 (더 상세한 정보)
+        const currentNickname = '{{ data.nickname }}';
+        fetch(`/api/matches/${ouid}/${matchtype}/summary?nickname=${encodeURIComponent(currentNickname)}`)
+            .then(response => response.json())
+            .then(data => {
+                matchLoading.style.display = 'none';
+                
+                console.log('API 응답 데이터:', data); // 디버깅용 로그
+                
+                if (data.error) {
+                    showMatchError(data.error);
+                } else {
+                    // API 응답에서 summaries 배열 추출
+                    allMatchData = data.summaries || data;
+                    console.log('전체 매치 데이터:', allMatchData); // 디버깅용 로그
+                    displayMatchData(allMatchData.slice(0, currentDisplayCount));
+                }
+            })
+            .catch(error => {
+                matchLoading.style.display = 'none';
+                showMatchError('매치 데이터를 불러오는 중 오류가 발생했습니다.');
+                console.error('Error:', error); 
+            });
+    }
+    
+    function displayMatchData(data) {
+        const matchContent = document.getElementById('matchContent');
+        
+        console.log('displayMatchData 호출됨, 데이터:', data); // 디버깅용 로그
+        
+        if (!data || !data.length) {
+            console.log('데이터가 없거나 빈 배열'); // 디버깅용 로그
+            matchContent.innerHTML = `
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle me-2"></i>
+                    해당 매치 종류의 기록이 없습니다.
+                </div>
+            `;
+        } else {
+            // 테이블 형태로 가로 배치
+            let html = '<div class="table-responsive">';
+            html += '<table class="table table-striped table-hover">';
+            html += '<thead class="table-dark">';
+            html += '<tr>';
+            html += '<th class="text-center">결과</th>';
+            html += '<th class="text-center">상대</th>';
+            html += '<th class="text-center">득점</th>';
+            html += '<th class="text-center">실점</th>';
+            html += '<th class="text-center">평점</th>';
+            html += '<th class="text-center">날짜</th>';
+            html += '</tr>';
+            html += '</thead>';
+            html += '<tbody>';
+            
+            data.forEach(match => {
+                const result = match.matchResult || 'N/A';
+                const score = match.score || 'N/A';
+                const conceded = match.conceded || 'N/A';
+                const date = match.matchDate || 'N/A';
+                const rating = match.rating || 'N/A';
+                const opponent = match.opponentNickname || 'N/A';
+                
+                const resultBadgeClass = result === '승' ? 'bg-success' : 
+                                       result === '무' ? 'bg-warning' : 'bg-danger';
+                
+                html += '<tr>';
+                html += `<td class="text-center"><span class="badge ${resultBadgeClass} fs-6">${result}</span></td>`;
+                html += `<td class="text-center"><strong>${opponent}</strong></td>`;
+                html += `<td class="text-center text-success fw-bold">${score}</td>`;
+                html += `<td class="text-center text-danger fw-bold">${conceded}</td>`;
+                html += `<td class="text-center text-info">${rating}</td>`;
+                html += `<td class="text-center text-muted">${date}</td>`;
+                html += '</tr>';
+            });
+            
+            html += '</tbody>';
+            html += '</table>';
+            html += '</div>';
+            
+            // 더보기 버튼 추가
+            if (allMatchData.length > currentDisplayCount) {
+                html += `
+                    <div class="text-center mt-3">
+                        <button class="btn btn-outline-primary" id="loadMoreBtn" onclick="loadMoreMatches()" ${isLoadingMore ? 'disabled' : ''}>
+                            <i class="fas ${isLoadingMore ? 'fa-spinner fa-spin' : 'fa-plus-circle'} me-2"></i>
+                            ${isLoadingMore ? '로딩 중...' : `더보기 (${currentDisplayCount}/${allMatchData.length})`}
+                        </button>
+                    </div>
+                `;
+            }
+            
+            matchContent.innerHTML = html;
+        }
+        
+        matchContent.style.display = 'block';
+    }
+    
+    function showMatchError(message) {
+        const matchError = document.getElementById('matchError');
+        matchError.innerHTML = `<i class="fas fa-exclamation-triangle me-2"></i>${message}`;
+        matchError.style.display = 'block';
+    }
+    
+    // 더보기 함수
+    function loadMoreMatches() {
+        if (isLoadingMore) return; // 이미 로딩 중이면 중복 실행 방지
+        
+        isLoadingMore = true;
+        
+        // 더보기 버튼 비활성화 및 로딩 상태 표시
+        const loadMoreBtn = document.getElementById('loadMoreBtn');
+        if (loadMoreBtn) {
+            loadMoreBtn.disabled = true;
+            loadMoreBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>로딩 중...';
+        }
+        
+        // 10개씩 추가로 표시
+        currentDisplayCount += 10;
+        
+        // 더 표시할 데이터가 있는지 확인
+        if (currentDisplayCount >= allMatchData.length) {
+            currentDisplayCount = allMatchData.length;
+        }
+        
+        // 부드러운 애니메이션을 위해 약간의 지연 후 데이터 표시
+        setTimeout(() => {
+            // 현재까지의 데이터로 테이블 다시 그리기
+            displayMatchData(allMatchData.slice(0, currentDisplayCount));
+            
+            // 로딩 상태 해제
+            isLoadingMore = false;
+        }, 300);
+    }
+});
+</script>
+{% endblock %}
