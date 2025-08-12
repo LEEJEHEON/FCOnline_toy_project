@@ -25,7 +25,7 @@
 - AWS 로 생각중이나, 프리티어를 사용해야 되기에 고민중 (AWS RDS)
 
 # 구조
-
+```
 project_root/
 │
 ├── app/ # Flask + Dash 웹 애플리케이션 관련 코드
@@ -54,7 +54,7 @@ project_root/
 ├── requirements.txt # 프로젝트 의존성 패키지 목록
 ├── run.py # 서버 실행 스크립트 (Flask 앱 실행)
 └── README.md # 프로젝트 설명 및 사용법 문서
-
+```
 ### 할일
 1. 8/8 : 웹에서 닉네임을 입력하면 해당 닉네임을 해당으로 ouid 값을 얻어서 ouid 값을 가지고 user_info api를 한번 더 호출하여 정보를 가져옴
 
