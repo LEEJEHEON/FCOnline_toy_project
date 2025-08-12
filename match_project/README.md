@@ -25,34 +25,35 @@
 - AWS 로 생각중이나, 프리티어를 사용해야 되기에 고민중 (AWS RDS)
 
 # 구조
+
 project_root/
 │
-├── app/                        # Flask + Dash 웹 애플리케이션 관련 코드
-│   ├── __init__.py             # Flask 앱 초기화 및 Dash 연동 설정
-│   ├── routes.py               # Flask API 엔드포인트 정의 (예: 데이터 요청용)
-│   ├── dash_app.py             # Dash 대시보드 UI 및 콜백 정의
-│   ├── static/                 # CSS, JS, 이미지 등 정적 파일
-│   └── templates/              # HTML 템플릿 파일 (Flask용)
+├── app/ # Flask + Dash 웹 애플리케이션 관련 코드
+│ ├── init.py # Flask 앱 초기화 및 Dash 연동 설정
+│ ├── routes.py # Flask API 엔드포인트 정의 (예: 데이터 요청용)
+│ ├── dash_app.py # Dash 대시보드 UI 및 콜백 정의
+│ ├── static/ # CSS, JS, 이미지 등 정적 파일
+│ └── templates/ # HTML 템플릿 파일 (Flask용)
 │
-├── data/                       # 데이터 관련 (임시 저장, raw/processed 구분 가능)
-│   ├── raw/                    # API로부터 수신한 원본 데이터 저장(필요시)
-│   ├── processed/              # 분석/대시보드용으로 가공한 데이터 저장(가능하면 S3 연결)
-│   └── downloads/              # API 요청 등 임시 파일 다운로드 저장용
+├── data/ # 데이터 관련 (임시 저장, raw/processed 구분 가능)
+│ ├── raw/ # API로부터 수신한 원본 데이터 저장(필요시)
+│ ├── processed/ # 분석/대시보드용으로 가공한 데이터 저장(가능하면 S3 연결)
+│ └── downloads/ # API 요청 등 임시 파일 다운로드 저장용
 │
-├── scripts/                    # 데이터 수집, 전처리, S3 업로드 스크립트
-│   ├── fetch_data.py           # Open API 호출해서 데이터 수집 모듈
-│   ├── process_data.py         # 수집 후 전처리 및 저장 관련 코드
-│   └── upload_s3.py            # Amazon S3 업로드/다운로드 함수 및 스크립트
+├── scripts/ # 데이터 수집, 전처리, S3 업로드 스크립트
+│ ├── fetch_data.py # Open API 호출해서 데이터 수집 모듈
+│ ├── process_data.py # 수집 후 전처리 및 저장 관련 코드
+│ └── upload_s3.py # Amazon S3 업로드/다운로드 함수 및 스크립트
 │
-├── config/                     # 설정 파일(환경 변수, API 키, S3 버킷 이름 등)
-│   ├── config.py               # 파이썬 설정 스크립트
-│   └── .env                   # 환경 변수 파일(비공개)
+├── config/ # 설정 파일(환경 변수, API 키, S3 버킷 이름 등)
+│ ├── config.py # 파이썬 설정 스크립트
+│ └── .env # 환경 변수 파일(비공개)
 │
-├── tests/                      # 단위 테스트 및 통합 테스트 코드
+├── tests/ # 단위 테스트 및 통합 테스트 코드
 │
-├── requirements.txt            # 프로젝트 의존성 패키지 목록
-├── run.py                      # 서버 실행 스크립트 (Flask 앱 실행)
-└── README.md                   # 프로젝트 설명 및 사용법 문서
+├── requirements.txt # 프로젝트 의존성 패키지 목록
+├── run.py # 서버 실행 스크립트 (Flask 앱 실행)
+└── README.md # 프로젝트 설명 및 사용법 문서
 
 ### 할일
 1. 8/8 : 웹에서 닉네임을 입력하면 해당 닉네임을 해당으로 ouid 값을 얻어서 ouid 값을 가지고 user_info api를 한번 더 호출하여 정보를 가져옴
