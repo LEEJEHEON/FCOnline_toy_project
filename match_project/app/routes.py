@@ -1,18 +1,27 @@
 from flask import Blueprint, render_template, request, jsonify, flash
 import sys
 import os
+import logging
+from datetime import datetime
+import json
 
 # 프로젝트 루트를 Python 경로에 추가
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from scripts.nexon_api_client import NexonFCClient
 from .fc_online_client import FConlineClient
+from .match_history_api import MatchHistoryAPI
+from .match_detail_api import MatchDetailAPI
+from .data_service import DataService
 
 main_bp = Blueprint('main', __name__)
 api_client = NexonFCClient()
 
 # FC온라인 API 클라이언트 초기화
 fc_client = FConlineClient("test_f05d51b987ae066c9a5828db63392b6bb51f3661dbc7fbb6dced7b157e9108f3efe8d04e6d233bd35cf2fabdeb93fb0d")
+
+# 데이터 서비스 인스턴스 생성
+data_service = DataService()
 
 @main_bp.route('/')
 def index():
@@ -207,3 +216,203 @@ def api_get_match_types():
         })
     except Exception as e:
         return jsonify({'error': str(e)}), 500
+
+@main_bp.route('/api/db/user/<nickname>', methods=['GET'])
+def get_user_from_db(nickname):
+    """데이터베이스에서 사용자 정보 조회"""
+    try:
+        # 1. 먼저 데이터베이스에서 조회
+        user_info = data_service.get_user_info_by_nickname(nickname)
+        
+        if user_info:
+            # 데이터베이스에 있으면 바로 반환
+            return jsonify({
+                'success': True,
+                'source': 'database',
+                'data': {
+                    'ouid': user_info.ouid,
+                    'nickname': user_info.nickname,
+                    'level': user_info.level,
+                    'rank_tier': user_info.rank_tier,
+                    'rank_grade': user_info.rank_grade,
+                    'rank_point': user_info.rank_point,
+                    'last_updated': user_info.updated_at.isoformat() if user_info.updated_at else None
+                }
+            })
+        else:
+            # 데이터베이스에 없으면 API에서 가져와서 저장
+            user_data = data_service.fetch_and_save_user_data(nickname)
+            
+            if user_data:
+                return jsonify({
+                    'success': True,
+                    'source': 'api_and_saved',
+                    'data': user_data
+                })
+            else:
+                return jsonify({
+                    'success': False,
+                    'error': '사용자를 찾을 수 없습니다.'
+                }), 404
+                
+    except Exception as e:
+        logging.error(f"사용자 정보 조회 실패: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+@main_bp.route('/api/db/matches/<ouid>', methods=['GET'])
+def get_matches_from_db(ouid):
+    """데이터베이스에서 매치 기록 조회"""
+    try:
+        limit = request.args.get('limit', 50, type=int)
+        
+        # 데이터베이스에서 매치 기록 조회
+        matches = data_service.get_match_history(ouid, limit)
+        
+        if matches:
+            match_data = []
+            for match in matches:
+                match_data.append({
+                    'match_id': match.match_id,
+                    'match_date': match.match_date.isoformat() if match.match_date else None,
+                    'match_type': match.match_type,
+                    'match_result': match.match_result,
+                    'match_data': match.match_data
+                })
+            
+            return jsonify({
+                'success': True,
+                'source': 'database',
+                'count': len(match_data),
+                'data': match_data
+            })
+        else:
+            return jsonify({
+                'success': False,
+                'error': '매치 기록을 찾을 수 없습니다.'
+            }), 404
+            
+    except Exception as e:
+        logging.error(f"매치 기록 조회 실패: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+@main_bp.route('/api/db/matches/<ouid>/refresh', methods=['POST'])
+def refresh_matches_from_api(ouid):
+    """API에서 최신 매치 데이터를 가져와서 데이터베이스 업데이트"""
+    try:
+        limit = request.json.get('limit', 20) if request.json else 20
+        
+        # API에서 최신 데이터 가져와서 저장
+        matches = data_service.fetch_and_save_match_data(ouid, limit)
+        
+        if matches:
+            return jsonify({
+                'success': True,
+                'message': f'{len(matches)}개의 매치 데이터가 업데이트되었습니다.',
+                'count': len(matches)
+            })
+        else:
+            return jsonify({
+                'success': False,
+                'error': '업데이트할 매치 데이터가 없습니다.'
+            }), 404
+            
+    except Exception as e:
+        logging.error(f"매치 데이터 업데이트 실패: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+@main_bp.route('/api/db/match/<match_id>/detail', methods=['GET'])
+def get_match_detail_from_db(match_id):
+    """데이터베이스에서 매치 상세 정보 조회"""
+    try:
+        ouid = request.args.get('ouid')
+        if not ouid:
+            return jsonify({
+                'success': False,
+                'error': 'ouid 파라미터가 필요합니다.'
+            }), 400
+        
+        # 데이터베이스에서 매치 상세 정보 조회
+        detail = data_service.get_match_detail(match_id, ouid)
+        
+        if detail:
+            return jsonify({
+                'success': True,
+                'source': 'database',
+                'data': {
+                    'match_id': detail.match_id,
+                    'ouid': detail.ouid,
+                    'player_stats': detail.player_stats,
+                    'team_stats': detail.team_stats,
+                    'created_at': detail.created_at.isoformat() if detail.created_at else None
+                }
+            })
+        else:
+            return jsonify({
+                'success': False,
+                'error': '매치 상세 정보를 찾을 수 없습니다.'
+            }), 404
+            
+    except Exception as e:
+        logging.error(f"매치 상세 정보 조회 실패: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+@main_bp.route('/api/db/stats', methods=['GET'])
+def get_database_stats():
+    """데이터베이스 통계 정보 조회"""
+    try:
+        from config.database import get_db_session, UserInfo, MatchInfo, MatchDetail
+        
+        session = get_db_session()
+        
+        # 기본 통계 정보
+        user_count = session.query(UserInfo).count()
+        match_count = session.query(MatchInfo).count()
+        detail_count = session.query(MatchDetail).count()
+        
+        # 최근 업데이트된 사용자
+        recent_users = session.query(UserInfo).order_by(
+            UserInfo.updated_at.desc()
+        ).limit(5).all()
+        
+        recent_users_data = []
+        for user in recent_users:
+            recent_users_data.append({
+                'nickname': user.nickname,
+                'last_updated': user.updated_at.isoformat() if user.updated_at else None
+            })
+        
+        session.close()
+        
+        return jsonify({
+            'success': True,
+            'stats': {
+                'total_users': user_count,
+                'total_matches': match_count,
+                'total_details': detail_count,
+                'recent_users': recent_users_data
+            }
+        })
+        
+    except Exception as e:
+        logging.error(f"데이터베이스 통계 조회 실패: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+@main_bp.route('/database-dashboard')
+def database_dashboard():
+    """데이터베이스 대시보드 페이지"""
+    return render_template('database_dashboard.html')
