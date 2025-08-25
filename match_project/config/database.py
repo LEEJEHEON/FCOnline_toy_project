@@ -28,8 +28,7 @@ class DatabaseConfig:
         return f"mysql+pymysql://{self.username}:{self.password}@{self.host}:{self.port}/{self.database}"
     
     def get_engine(self):
-        print("db connect test : >> " , self.get_connection_string()) 
-
+ 
         """SQLAlchemy 엔진 생성"""
         try:
             engine = create_engine(
@@ -86,6 +85,16 @@ class MatchDetail(Base):
     player_stats = Column(JSON)  # 플레이어 통계 데이터
     team_stats = Column(JSON)    # 팀 통계 데이터
     created_at = Column(DateTime, server_default=func.current_timestamp())
+
+class JsonData(Base):
+    """JSON 데이터 저장 테이블"""
+    __tablename__ = 'json_data'
+    
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    type = Column(String(50), nullable=False, index=True)  # user_info, match, match_detail_info
+    json_data = Column(JSON, nullable=False)  # 원본 JSON 데이터
+    created_at = Column(DateTime, server_default=func.current_timestamp())
+    updated_at = Column(DateTime, server_default=func.current_timestamp(), onupdate=func.current_timestamp())
 
 # 데이터베이스 세션 관리
 def get_db_session():

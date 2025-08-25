@@ -35,7 +35,7 @@ class DataCollector:
     
     def __init__(self):
         self.data_service = DataService()
-        self.active_users = ['무야호무관딱']  # 활성 사용자 목록
+        self.active_users = []  # 활성 사용자 목록
         
     def initialize_database(self):
         """데이터베이스 초기화"""
@@ -229,11 +229,13 @@ def main():
     collector.load_active_users()
     
     # 스케줄 설정
-    schedule.every().day.at("14:42").do(collector.collect_all_active_users)  # 새벽 2시 전체 수집
+ #   schedule.every().day.at("13:50").do(collector.collect_all_active_users)  # 새벽 2시 전체 수집
     schedule.every(6).hours.do(collector.collect_all_active_users)  # 6시간마다 업데이트
     schedule.every().day.at("23:59").do(collector.generate_daily_report)  # 일일 보고서
     
     logger.info("스케줄 설정 완료. 데이터 수집을 시작합니다.")
+    
+    collector.collect_all_active_users()
     
     try:
         while True:
